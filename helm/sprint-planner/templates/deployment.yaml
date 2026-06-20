@@ -16,7 +16,6 @@ spec:
   template:
     metadata:
       annotations:
-        # Force pod rollout when config changes
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -43,6 +42,11 @@ spec:
             - name: http
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.service.targetPort | quote }}
+            - name: NODE_ENV
+              value: "production"
           {{- with .Values.containerSecurityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -61,7 +65,7 @@ spec:
           {{- end }}
           volumeMounts:
             - name: app-config
-              mountPath: /usr/share/nginx/html/config.json
+              mountPath: /app/dist/config.json
               subPath: config.json
               readOnly: true
       volumes:

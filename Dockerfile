@@ -1,32 +1,37 @@
-# ─── Stage 1: Build ───────────────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+# ─── Stage 1: Build React SPA ─────────────────────────────────────────────────
+FROM image-registry.gen.ep.local/devops/base/nodejs:252-latest AS builder
 
 WORKDIR /app
 
-# Install deps first (cache layer)
+# Leverage layer cache — install deps before copying source
 COPY package*.json ./
 RUN npm ci --legacy-peer-deps
 
-# Copy source and build
+# Build production bundle
 COPY . .
 RUN npm run build
 
-# ─── Stage 2: Serve ───────────────────────────────────────────────────────────
-# Use Red Hat UBI nginx image — compatible with OpenShift's restricted SCC
-FROM registry.access.redhat.com/ubi9/nginx-120:latest
+# ─── Stage 2: Serve with Express ──────────────────────────────────────────────
+FROM image-registry.gen.ep.local/devops/base/nodejs:252-latest
 
-# Copy built assets
-COPY --from=builder /app/dist /usr/share/nginx/html
+WORKDIR /app
 
-# Copy custom nginx config (non-root port 8080)
-COPY nginx.conf /etc/nginx/nginx.conf
+# Production deps only (express + compression)
+COPY package*.json ./
+RUN npm ci --legacy-peer-deps --omit=dev
+
+# Copy built SPA from builder stage
+COPY --from=builder /app/dist ./dist
+
+# Copy Express server
+COPY server.js ./
 
 # Copy runtime config (overridden by ConfigMap mount in OpenShift)
-COPY helm/sprint-planner/config.json /usr/share/nginx/html/config.json
+COPY helm/sprint-planner/config.json ./dist/config.json
 
-# OpenShift runs containers as arbitrary non-root UID
-# UBI nginx image already supports this — no USER directive needed
+# OpenShift restricted SCC — non-root arbitrary UID
+USER 1001
 
 EXPOSE 8080
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["node", "server.js"]
