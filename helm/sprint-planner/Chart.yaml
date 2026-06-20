@@ -1,0 +1,23 @@
+apiVersion: v2
+name: sprint-planner
+description: >
+  Visual sprint planning tool for Scrum Masters — drag-and-drop task
+  assignment, load visualisation, CSV/JSON export. Runs as a stateless
+  nginx SPA on OpenShift.
+
+type: application
+version: 0.1.0          # Chart version — bump on chart changes
+appVersion: "1.0.0"     # App image tag — kept in sync with CI
+
+maintainers:
+  - name: AlperenCK
+    url: https://github.com/AlperenCK/sprint-planner
+
+keywords:
+  - scrum
+  - sprint
+  - planning
+  - agile
+
+sources:
+  - https://github.com/AlperenCK/sprint-planner

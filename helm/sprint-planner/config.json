@@ -1,0 +1,15 @@
+{
+  "_comment": "Runtime config for Sprint Planner. This file is auto-generated from values.yaml by the Helm configmap template. Do NOT edit manually in-cluster — edit values.yaml or the ArgoCD Application override instead.",
+  "sprintName": "Sprint 1",
+  "teamName": "Engineering",
+  "sprintDurationWeeks": 2,
+  "maxHoursPerMember": 40,
+  "defaultPriority": "medium",
+  "features": {
+    "exportCSV": true,
+    "exportJSON": true,
+    "aiTaskSuggestions": false
+  },
+  "version": "1.0.0",
+  "environment": "production"
+}

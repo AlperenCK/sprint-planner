@@ -1,0 +1,57 @@
+{{- if .Values.argocd }}
+# ArgoCD Application CR
+# Apply this once to bootstrap: kubectl apply -f argocd-app.yaml -n argocd
+# After that, ArgoCD owns the lifecycle — all changes go via Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sprint-planner
+  namespace: {{ .Values.argocd.namespace }}
+  labels:
+    {{- include "sprint-planner.labels" . | nindent 4 }}
+  # Prevent ArgoCD from deleting the Application itself on prune
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ .Values.argocd.project }}
+
+  source:
+    repoURL: {{ .Values.argocd.repoURL }}
+    targetRevision: {{ .Values.argocd.targetRevision }}
+    path: {{ .Values.argocd.chartPath }}
+    helm:
+      # Values overrides injected by ArgoCD (add more under valueFiles or values)
+      valueFiles:
+        - values.yaml
+      # Inline overrides — image tag is injected by CI via `argocd app set`
+      parameters:
+        - name: image.tag
+          value: {{ .Values.image.tag | default "latest" | quote }}
+
+  destination:
+    server: {{ .Values.argocd.destination.server }}
+    namespace: {{ .Values.argocd.destination.namespace }}
+
+  syncPolicy:
+    automated:
+      prune: {{ .Values.argocd.syncPolicy.automated.prune }}
+      selfHeal: {{ .Values.argocd.syncPolicy.automated.selfHeal }}
+    syncOptions:
+      {{- range .Values.argocd.syncPolicy.syncOptions }}
+      - {{ . }}
+      {{- end }}
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+  # Health check overrides (optional — ArgoCD knows Deployment health natively)
+  ignoreDifferences:
+    # Ignore image tag drift between syncs (CI updates this out-of-band)
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/template/spec/containers/0/image
+{{- end }}

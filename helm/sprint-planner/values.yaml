@@ -1,0 +1,111 @@
+# ─── values.yaml ──────────────────────────────────────────────────────────────
+# Default values for sprint-planner Helm chart.
+# Override per-environment with: helm upgrade -f values-prod.yaml ...
+# Or let ArgoCD inject via its `helm.values` block.
+
+# ── Image ─────────────────────────────────────────────────────────────────────
+image:
+  repository: ghcr.io/alperenck/sprint-planner
+  tag: "1.0.0"               # overridden by CI with git SHA
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+# - name: ghcr-pull-secret   # uncomment if registry is private
+
+# ── Replica / scaling ─────────────────────────────────────────────────────────
+replicaCount: 2
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# ── Service ───────────────────────────────────────────────────────────────────
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080           # matches nginx.conf listen port
+
+# ── OpenShift Route ───────────────────────────────────────────────────────────
+route:
+  enabled: true
+  host: ""                   # leave blank → OpenShift auto-generates hostname
+  # host: sprint-planner.apps.cluster.example.com
+  tls:
+    enabled: true
+    termination: edge        # edge | passthrough | reencrypt
+    insecureEdgeTerminationPolicy: Redirect
+
+# ── Resources ─────────────────────────────────────────────────────────────────
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+# ── Probes ────────────────────────────────────────────────────────────────────
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8080
+  initialDelaySeconds: 10
+  periodSeconds: 15
+
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+# ── Security context (OpenShift restricted SCC) ───────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false  # nginx writes to /tmp — must stay false
+  capabilities:
+    drop:
+      - ALL
+
+# ── Runtime config (injected as ConfigMap, mounted at /usr/share/nginx/html/config.json)
+appConfig:
+  sprintName: "Sprint 1"
+  teamName: "Engineering"
+  sprintDurationWeeks: 2
+  maxHoursPerMember: 40
+  defaultPriority: "medium"
+  features:
+    exportCSV: true
+    exportJSON: true
+    aiTaskSuggestions: false   # enable when Anthropic API key is wired
+
+# ── ArgoCD Application (used by argocd-app.yaml template) ─────────────────────
+argocd:
+  namespace: argocd            # namespace where ArgoCD is installed
+  project: default
+  repoURL: https://github.com/AlperenCK/sprint-planner
+  targetRevision: main
+  chartPath: helm/sprint-planner
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sprint-planner
+  syncPolicy:
+    automated:
+      prune: true              # remove stale resources
+      selfHeal: true           # revert manual kubectl edits
+    syncOptions:
+      - CreateNamespace=true   # create namespace if missing
+
+# ── Pod labels / annotations ──────────────────────────────────────────────────
+podAnnotations: {}
+podLabels: {}
+
+nameOverride: ""
+fullnameOverride: ""

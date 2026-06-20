@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sprint-planner.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sprint-planner.labels" . | nindent 4 }}
+data:
+  # config.json is auto-generated from .Values.appConfig
+  # The React app fetches /config.json at runtime — no rebuild needed to change settings
+  config.json: |
+    {
+      "_source": "Helm values.yaml → ConfigMap (do not edit in-cluster)",
+      "sprintName": {{ .Values.appConfig.sprintName | quote }},
+      "teamName": {{ .Values.appConfig.teamName | quote }},
+      "sprintDurationWeeks": {{ .Values.appConfig.sprintDurationWeeks }},
+      "maxHoursPerMember": {{ .Values.appConfig.maxHoursPerMember }},
+      "defaultPriority": {{ .Values.appConfig.defaultPriority | quote }},
+      "features": {
+        "exportCSV": {{ .Values.appConfig.features.exportCSV }},
+        "exportJSON": {{ .Values.appConfig.features.exportJSON }},
+        "aiTaskSuggestions": {{ .Values.appConfig.features.aiTaskSuggestions }}
+      },
+      "version": {{ .Chart.AppVersion | quote }},
+      "environment": {{ .Release.Name | quote }}
+    }
